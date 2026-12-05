@@ -1,0 +1,15 @@
+# Variables de entorno
+.env
+
+# Dependencias y compilados
+node_modules/
+target/
+backend/target/
+
+# Archivos de IDE y sistema
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
