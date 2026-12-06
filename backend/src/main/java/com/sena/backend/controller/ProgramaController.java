@@ -116,11 +116,14 @@ public class ProgramaController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, Object>> eliminar(@PathVariable Long id) {
         Programa existente = buscarProgramaO404(id);
-        programaRepository.delete(existente);
+        existente.setEstado(false);
+        programaRepository.save(existente);
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
-        respuesta.put("message", "Programa eliminado correctamente");
+        respuesta.put("message", "Programa desactivado correctamente (Soft Delete)");
         respuesta.put("id", id);
+        respuesta.put("estado", false);
+        respuesta.put("softDelete", true);
         return ResponseEntity.ok(respuesta);
     }
 

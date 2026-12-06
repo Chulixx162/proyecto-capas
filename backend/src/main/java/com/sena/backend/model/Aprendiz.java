@@ -28,19 +28,19 @@ public class Aprendiz {
     private String documento;
 
     @NotBlank(message = "Los nombres son obligatorios")
-    @Size(min = 2, max = 100, message = "Los nombres deben tener entre 2 y 100 caracteres")
-    @Column(nullable = false, length = 100)
+    @Size(min = 2, max = 45, message = "Los nombres deben tener entre 2 y 45 caracteres")
+    @Column(nullable = false, length = 45)
     private String nombres;
 
     @NotBlank(message = "Los apellidos son obligatorios")
-    @Size(min = 2, max = 100, message = "Los apellidos deben tener entre 2 y 100 caracteres")
-    @Column(nullable = false, length = 100)
+    @Size(min = 2, max = 45, message = "Los apellidos deben tener entre 2 y 45 caracteres")
+    @Column(nullable = false, length = 45)
     private String apellidos;
 
     @NotBlank(message = "El correo es obligatorio")
     @Email(message = "El correo electrónico no tiene un formato válido")
-    @Size(max = 120, message = "El correo no puede superar los 120 caracteres")
-    @Column(nullable = false, length = 120)
+    @Size(max = 60, message = "El correo no puede superar los 60 caracteres")
+    @Column(nullable = false, length = 60)
     private String correo;
 
     @NotBlank(message = "El teléfono es obligatorio")
@@ -53,8 +53,8 @@ public class Aprendiz {
     private LocalDate fechaNacimiento;
 
     @NotBlank(message = "La ciudad es obligatoria")
-    @Size(min = 2, max = 100, message = "La ciudad debe tener entre 2 y 100 caracteres")
-    @Column(nullable = false, length = 100)
+    @Size(min = 2, max = 45, message = "La ciudad debe tener entre 2 y 45 caracteres")
+    @Column(nullable = false, length = 45)
     private String ciudad;
 
     @NotBlank(message = "El estado es obligatorio")

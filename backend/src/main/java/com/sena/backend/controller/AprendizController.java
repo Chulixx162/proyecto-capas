@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.sena.backend.model.Aprendiz;
 import com.sena.backend.repository.AprendizRepository;
+import com.sena.backend.repository.MatriculaRepository;
 
 import jakarta.validation.Valid;
 
@@ -28,9 +29,13 @@ import jakarta.validation.Valid;
 public class AprendizController {
 
     private final AprendizRepository aprendizRepository;
+    private final MatriculaRepository matriculaRepository;
 
-    public AprendizController(AprendizRepository aprendizRepository) {
+    public AprendizController(
+            AprendizRepository aprendizRepository,
+            MatriculaRepository matriculaRepository) {
         this.aprendizRepository = aprendizRepository;
+        this.matriculaRepository = matriculaRepository;
     }
 
     @GetMapping
@@ -127,11 +132,14 @@ public class AprendizController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, Object>> eliminar(@PathVariable Long id) {
         Aprendiz existente = buscarAprendizO404(id);
-        aprendizRepository.delete(existente);
+        existente.setEstado("Inactivo");
+        aprendizRepository.save(existente);
 
         Map<String, Object> respuesta = new LinkedHashMap<>();
-        respuesta.put("message", "Aprendiz eliminado correctamente");
+        respuesta.put("message", "Aprendiz desactivado correctamente (Soft Delete)");
         respuesta.put("id", id);
+        respuesta.put("estado", "Inactivo");
+        respuesta.put("softDelete", true);
         return ResponseEntity.ok(respuesta);
     }
 

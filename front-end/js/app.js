@@ -148,7 +148,7 @@ async function loadView(view, preserveSearch = false) {
 
   if (view === 'dashboard') {
     els.viewTitle.textContent = 'Resumen General';
-    els.viewSubtitle.textContent = 'Vista general de Programas y Aprendices en PostgreSQL';
+    els.viewSubtitle.textContent = 'Vista general del sistema académico en PostgreSQL';
     els.crudActions.classList.add('hidden');
     els.crudActions.hidden = true;
     await renderDashboard();
@@ -178,19 +178,26 @@ async function loadView(view, preserveSearch = false) {
 async function renderDashboard() {
   renderLoading('Cargando resumen...');
   try {
-    const [programas, aprendices] = await Promise.all([
+    const [programas, aprendices, instructores, cursos, matriculas, calificaciones] = await Promise.all([
       Api.list('programas'),
       Api.list('aprendices'),
+      Api.list('instructores'),
+      Api.list('cursos'),
+      Api.list('matriculas'),
+      Api.list('calificaciones'),
     ]);
 
-    const programasActivos = programas.filter((p) => p.estado === true).length;
-    const aprendicesActivos = aprendices.filter((a) => a.estado === 'Activo').length;
+    const avg = calificaciones.length
+      ? (calificaciones.reduce((sum, c) => sum + Number(c.nota || 0), 0) / calificaciones.length).toFixed(2)
+      : '0.00';
 
     const kpis = [
-      { label: 'Total Programas', value: programas.length, view: 'programas', icon: 'bi-journal-bookmark' },
-      { label: 'Programas Activos', value: programasActivos, view: 'programas', icon: 'bi-check2-circle' },
-      { label: 'Total Aprendices', value: aprendices.length, view: 'aprendices', icon: 'bi-people' },
-      { label: 'Aprendices Activos', value: aprendicesActivos, view: 'aprendices', icon: 'bi-person-check' },
+      { label: 'Programas', value: programas.length, view: 'programas', icon: 'bi-journal-bookmark' },
+      { label: 'Aprendices', value: aprendices.length, view: 'aprendices', icon: 'bi-people' },
+      { label: 'Instructores', value: instructores.length, view: 'instructores', icon: 'bi-person-badge' },
+      { label: 'Cursos', value: cursos.length, view: 'cursos', icon: 'bi-laptop' },
+      { label: 'Matrículas', value: matriculas.length, view: 'matriculas', icon: 'bi-clipboard2-check' },
+      { label: 'Promedio Notas', value: avg, view: 'calificaciones', icon: 'bi-star' },
     ];
 
     const kpiHtml = kpis
@@ -208,92 +215,66 @@ async function renderDashboard() {
       )
       .join('');
 
-    const recentAprendices = aprendices.slice(-5).reverse();
-    const recentRows = recentAprendices
+    const recentList = calificaciones.slice(-5).reverse();
+
+    const recentRows = recentList
       .map(
-        (a) => `
+        (c) => `
       <tr class="hover:bg-neutral-50 transition-colors">
-        <td class="px-5 py-3.5 font-mono text-xs text-neutral-600">${escapeHtml(a.documento)}</td>
-        <td class="px-5 py-3.5 font-medium text-neutral-900">${escapeHtml(a.nombres)} ${escapeHtml(a.apellidos)}</td>
-        <td class="px-5 py-3.5 text-neutral-600">${escapeHtml(a.correo)}</td>
-        <td class="px-5 py-3.5 text-neutral-600">${escapeHtml(a.ciudad)}</td>
-        <td class="px-5 py-3.5">${formatCell(a.estado, { type: 'badge' })}</td>
+        <td class="px-5 py-3.5 font-medium text-neutral-900">${escapeHtml(c.aprendizNombre)}</td>
+        <td class="px-5 py-3.5 text-neutral-600">${escapeHtml(c.cursoNombre)}</td>
+        <td class="px-5 py-3.5">${formatCell(c.nota, { type: 'grade' })}</td>
+        <td class="px-5 py-3.5 text-neutral-600">${escapeHtml(c.observacion)}</td>
+        <td class="px-5 py-3.5 text-neutral-400 whitespace-nowrap">${escapeHtml(c.fecha)}</td>
       </tr>`
       )
       .join('');
 
-    const recentMobileCards = recentAprendices
+    const recentMobileCards = recentList
       .map(
-        (a) => `
+        (c) => `
       <div class="bg-neutral-50 border border-neutral-200/80 rounded-xl p-3.5 space-y-2">
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
-            <p class="font-semibold text-neutral-900 text-sm truncate">${escapeHtml(a.nombres)} ${escapeHtml(a.apellidos)}</p>
-            <p class="text-xs text-neutral-500 font-mono truncate">${escapeHtml(a.documento)}</p>
+            <p class="font-semibold text-neutral-900 text-sm truncate">${escapeHtml(c.aprendizNombre)}</p>
+            <p class="text-xs text-neutral-500 truncate">${escapeHtml(c.cursoNombre)}</p>
           </div>
-          ${formatCell(a.estado, { type: 'badge' })}
+          ${formatCell(c.nota, { type: 'grade' })}
         </div>
-        <p class="text-xs text-neutral-600 truncate">${escapeHtml(a.correo)}</p>
-        <p class="text-[11px] text-neutral-400 flex items-center gap-1"><i class="bi bi-geo-alt"></i> ${escapeHtml(a.ciudad)}</p>
-      </div>`
-      )
-      .join('');
-
-    const programasCards = programas
-      .map(
-        (p) => `
-      <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-neutral-100 bg-neutral-50/70">
-        <div class="min-w-0">
-          <p class="text-sm font-semibold text-neutral-900 truncate">${escapeHtml(p.nombre)}</p>
-          <p class="text-xs text-neutral-500">${escapeHtml(p.codigo)} · ${escapeHtml(p.nivel)} · ${escapeHtml(p.duracion)} meses</p>
-        </div>
-        ${formatCell(p.estado, { type: 'bool' })}
+        <p class="text-xs text-neutral-600 bg-white rounded-lg px-3 py-2 border border-neutral-100">${escapeHtml(c.observacion)}</p>
+        <p class="text-[11px] text-neutral-400 flex items-center gap-1"><i class="bi bi-calendar3"></i> ${escapeHtml(c.fecha)}</p>
       </div>`
       )
       .join('');
 
     els.contentArea.innerHTML = `
-      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">${kpiHtml}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">${kpiHtml}</div>
 
-      <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div class="xl:col-span-2 bg-white border border-neutral-200 rounded-2xl overflow-hidden">
-          <div class="px-4 sm:px-5 py-4 border-b border-neutral-100 flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold text-neutral-900">Últimos Aprendices Registrados</h3>
-            <button type="button" data-jump="aprendices" class="text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer shrink-0">
-              Ver todos →
-            </button>
-          </div>
-          <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-sm text-left">
-              <thead class="bg-neutral-50 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
-                <tr>
-                  <th class="px-5 py-3">Documento</th>
-                  <th class="px-5 py-3">Nombre Completo</th>
-                  <th class="px-5 py-3">Correo</th>
-                  <th class="px-5 py-3">Ciudad</th>
-                  <th class="px-5 py-3">Estado</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-neutral-100">
-                ${recentRows || '<tr><td colspan="5" class="px-5 py-8 text-center text-neutral-500">Sin aprendices registrados</td></tr>'}
-              </tbody>
-            </table>
-          </div>
-          <div class="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 sm:p-4">
-            ${recentMobileCards || '<p class="col-span-full px-4 py-8 text-center text-sm text-neutral-500">Sin aprendices registrados</p>'}
-          </div>
+      <div class="bg-white border border-neutral-200 rounded-2xl overflow-hidden">
+        <div class="px-4 sm:px-5 py-4 border-b border-neutral-100 flex items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold text-neutral-900">Últimas Calificaciones Registradas</h3>
+          <button type="button" data-jump="calificaciones" class="text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer shrink-0">
+            Ver todas →
+          </button>
         </div>
-
-        <div class="bg-white border border-neutral-200 rounded-2xl overflow-hidden flex flex-col">
-          <div class="px-4 sm:px-5 py-4 border-b border-neutral-100 flex items-center justify-between gap-2">
-            <h3 class="text-sm font-semibold text-neutral-900">Programas de Formación</h3>
-            <button type="button" data-jump="programas" class="text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer shrink-0">
-              Gestionar →
-            </button>
-          </div>
-          <div class="p-4 space-y-2.5 flex-1">
-            ${programasCards || '<p class="py-8 text-center text-sm text-neutral-500">Sin programas registrados</p>'}
-          </div>
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-neutral-50 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
+              <tr>
+                <th class="px-5 py-3">Aprendiz</th>
+                <th class="px-5 py-3">Curso</th>
+                <th class="px-5 py-3">Nota</th>
+                <th class="px-5 py-3">Observación</th>
+                <th class="px-5 py-3">Fecha</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-neutral-100">
+              ${recentRows || '<tr><td colspan="5" class="px-5 py-8 text-center text-neutral-500">Sin calificaciones registradas</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+        <div class="md:hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 sm:p-4">
+          ${recentMobileCards || '<p class="col-span-full px-4 py-8 text-center text-sm text-neutral-500">Sin calificaciones registradas</p>'}
         </div>
       </div>`;
   } catch (err) {
@@ -319,8 +300,17 @@ function formatCell(val, col) {
   }
   if (col.type === 'badge') {
     const text = String(val ?? '');
-    const tone = text === 'Activo' ? 'success' : 'error';
+    const tone = ['Activo', 'Disponible', 'Matriculado', 'Finalizado'].includes(text)
+      ? 'success'
+      : text === 'En curso'
+      ? 'warn'
+      : 'error';
     return badgeSpan(text, tone);
+  }
+  if (col.type === 'grade') {
+    const num = Number(val ?? 0);
+    const tone = num >= 3.5 ? 'success' : num >= 3.0 ? 'warn' : 'error';
+    return badgeSpan(num.toFixed(1), tone);
   }
   return escapeHtml(col.format ? col.format(val) : val);
 }
@@ -345,7 +335,7 @@ function renderTable() {
     .join('');
 
   const isAprendices = state.currentView === 'aprendices';
-  const isProgramas = state.currentView === 'programas';
+  const isBoolToggle = state.currentView === 'programas' || state.currentView === 'instructores';
 
   const body = rows
     .map((row) => {
@@ -355,7 +345,7 @@ function renderTable() {
       const toggleLabel = isAprendices
         ? row.estado === 'Activo' ? 'Desactivar' : 'Activar'
         : row.estado ? 'Desactivar' : 'Activar';
-      const toggleBtn = (isAprendices || isProgramas)
+      const toggleBtn = (isAprendices || isBoolToggle)
         ? `<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-100 text-neutral-700 text-xs font-medium transition cursor-pointer" data-toggle-status="${row.id}" title="Alternar estado (PATCH)">
             <i class="bi bi-arrow-repeat"></i> ${toggleLabel}
           </button>`
@@ -370,7 +360,7 @@ function renderTable() {
                 <i class="bi bi-pencil"></i> Editar
               </button>
               <button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-medium transition cursor-pointer" data-delete="${row.id}">
-                <i class="bi bi-trash3"></i> Eliminar
+                <i class="bi bi-slash-circle"></i> Desactivar
               </button>
             </div>
           </td>
@@ -378,7 +368,7 @@ function renderTable() {
     })
     .join('');
 
-  const statusCol = config.columns.find((c) => ['bool', 'badge'].includes(c.type));
+  const statusCol = config.columns.find((c) => ['bool', 'badge', 'grade'].includes(c.type));
   const detailCols = config.columns.filter((c) => c.key !== 'id' && c !== statusCol);
 
   const mobileCards = rows
@@ -401,7 +391,7 @@ function renderTable() {
         ? row.estado === 'Activo' ? 'Cambiar a Inactivo' : 'Cambiar a Activo'
         : row.estado ? 'Cambiar a Inactivo' : 'Cambiar a Activo';
 
-      const mobileToggleBtn = (isAprendices || isProgramas)
+      const mobileToggleBtn = (isAprendices || isBoolToggle)
         ? `<button class="col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-700 text-xs font-medium transition cursor-pointer" data-toggle-status="${row.id}">
             <i class="bi bi-arrow-repeat"></i> ${mobileToggleLabel}
           </button>`
@@ -423,7 +413,7 @@ function renderTable() {
               <i class="bi bi-pencil"></i> Editar
             </button>
             <button class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-medium transition cursor-pointer" data-delete="${row.id}">
-              <i class="bi bi-trash3"></i> Eliminar
+              <i class="bi bi-slash-circle"></i> Desactivar
             </button>
           </div>
         </article>`;
@@ -461,12 +451,22 @@ function toggleModal(modalEl, open) {
   document.body.classList.toggle('overflow-hidden', open);
 }
 
-function openFormModal(row = null) {
+async function openFormModal(row = null) {
   const config = ENTITIES[state.currentView];
   state.editingId = row ? row.id : null;
   els.modalTitle.textContent = row ? `Editar ${config.singular}` : `${config.newArticle || 'Nuevo'} ${config.singular}`;
   els.formErrors.classList.add('hidden');
   els.formErrors.innerHTML = '';
+
+  const relationData = {};
+  const relationFields = config.fields.filter((f) => f.relation);
+  if (relationFields.length) {
+    const uniqueRelations = [...new Set(relationFields.map((f) => f.relation))];
+    const fetched = await Promise.all(uniqueRelations.map((r) => Api.list(r)));
+    uniqueRelations.forEach((r, idx) => {
+      relationData[r] = fetched[idx];
+    });
+  }
 
   const inputCls =
     'w-full px-3.5 py-2 text-sm bg-white border border-neutral-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-neutral-900/10 focus:border-neutral-900 transition';
@@ -485,20 +485,30 @@ function openFormModal(row = null) {
 
       if (field.type === 'select') {
         let optionsHtml = '<option value="">Seleccione...</option>';
-        optionsHtml += field.options
-          .map((opt) => {
-            const optVal = typeof opt === 'object' ? opt.value : opt;
-            const optLabel = typeof opt === 'object' ? opt.label : opt;
-            const selected = String(optVal) === val ? 'selected' : '';
-            return `<option value="${escapeHtml(optVal)}" ${selected}>${escapeHtml(optLabel)}</option>`;
-          })
-          .join('');
+        if (field.relation) {
+          optionsHtml += (relationData[field.relation] || [])
+            .map((item) => {
+              const selected = String(item.id) === val ? 'selected' : '';
+              return `<option value="${item.id}" ${selected}>${escapeHtml(field.formatOption(item))}</option>`;
+            })
+            .join('');
+        } else {
+          optionsHtml += field.options
+            .map((opt) => {
+              const optVal = typeof opt === 'object' ? opt.value : opt;
+              const optLabel = typeof opt === 'object' ? opt.label : opt;
+              const selected = String(optVal) === val ? 'selected' : '';
+              return `<option value="${escapeHtml(optVal)}" ${selected}>${escapeHtml(optLabel)}</option>`;
+            })
+            .join('');
+        }
         return `<div class="${fullClass}">${labelHtml}<select id="f-${field.name}" name="${field.name}" class="${inputCls}" ${req}>${optionsHtml}</select></div>`;
       }
 
       if (field.type === 'textarea') {
+        const minLen = field.minlength !== undefined ? `minlength="${field.minlength}"` : '';
         const maxLen = field.maxlength !== undefined ? `maxlength="${field.maxlength}"` : '';
-        return `<div class="${fullClass}">${labelHtml}<textarea id="f-${field.name}" name="${field.name}" rows="3" class="${inputCls}" ${maxLen} ${req}>${escapeHtml(val)}</textarea></div>`;
+        return `<div class="${fullClass}">${labelHtml}<textarea id="f-${field.name}" name="${field.name}" rows="3" class="${inputCls}" ${minLen} ${maxLen} ${req}>${escapeHtml(val)}</textarea></div>`;
       }
 
       const maxVal = typeof field.max === 'function' ? field.max() : field.max;
@@ -530,7 +540,7 @@ function closeFormModal() {
 
 function openDeleteModal(id) {
   state.deletingId = id;
-  els.deleteMessage.textContent = `¿Seguro que deseas eliminar el registro #${id}? Esta acción no se puede deshacer.`;
+  els.deleteMessage.textContent = `¿Seguro que deseas desactivar el registro #${id}? Permanecerá en el sistema como Inactivo sin eliminar registros relacionados.`;
   toggleModal(els.deleteModal, true);
 }
 
@@ -677,6 +687,14 @@ els.entityForm.addEventListener('submit', async (e) => {
     if (field.required && (val === '' || val === null || val === undefined)) {
       clientErrors.push(`El campo "${field.label}" es obligatorio y no puede contener solo espacios.`);
     }
+    if (typeof val === 'string' && val.length > 0) {
+      if (field.minlength !== undefined && val.length < field.minlength) {
+        clientErrors.push(`El campo "${field.label}" debe tener al menos ${field.minlength} caracteres.`);
+      }
+      if (field.maxlength !== undefined && val.length > field.maxlength) {
+        clientErrors.push(`El campo "${field.label}" no puede superar los ${field.maxlength} caracteres.`);
+      }
+    }
     if (field.name === 'fechaNacimiento' && val) {
       const today = new Date().toISOString().slice(0, 10);
       if (val < '1920-01-01' || val > today) {
@@ -685,13 +703,13 @@ els.entityForm.addEventListener('submit', async (e) => {
     }
   });
 
-  if (state.currentView === 'aprendices') {
+  if (state.currentView === 'aprendices' || state.currentView === 'instructores') {
     const doc = String(payload.documento || '').trim();
     const duplicate = state.rows.some(
       (r) => Number(r.id) !== Number(state.editingId) && String(r.documento ?? '').trim() === doc
     );
     if (duplicate) {
-      clientErrors.push(`Documento duplicado: Ya existe un aprendiz registrado con el documento ${doc}.`);
+      clientErrors.push(`Documento duplicado: Ya existe un registro con el documento ${doc}.`);
     }
   }
 
@@ -744,10 +762,10 @@ els.entityForm.addEventListener('submit', async (e) => {
 els.btnConfirmDelete.addEventListener('click', async () => {
   if (state.deletingId === null) return;
   els.btnConfirmDelete.disabled = true;
-  els.btnConfirmDelete.querySelector('span').textContent = 'Eliminando...';
+  els.btnConfirmDelete.querySelector('span').textContent = 'Desactivando...';
   try {
-    await Api.remove(state.currentView, state.deletingId);
-    showToast('Registro eliminado correctamente (200 OK).');
+    const res = await Api.remove(state.currentView, state.deletingId);
+    showToast(res?.message ? `${res.message} (200 OK).` : 'Registro desactivado correctamente (200 OK).');
     closeDeleteModal();
     await loadView(state.currentView, true);
   } catch (err) {
@@ -755,7 +773,7 @@ els.btnConfirmDelete.addEventListener('click', async () => {
     closeDeleteModal();
   } finally {
     els.btnConfirmDelete.disabled = false;
-    els.btnConfirmDelete.querySelector('span').textContent = 'Eliminar';
+    els.btnConfirmDelete.querySelector('span').textContent = 'Desactivar';
   }
 });
 

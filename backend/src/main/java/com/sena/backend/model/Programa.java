@@ -21,18 +21,18 @@ public class Programa {
     private Long id;
 
     @NotBlank(message = "El nombre del programa es obligatorio")
-    @Size(max = 150, message = "El nombre no puede superar los 150 caracteres")
-    @Column(nullable = false, length = 150)
+    @Size(min = 2, max = 45, message = "El nombre debe tener entre 2 y 45 caracteres")
+    @Column(nullable = false, length = 45)
     private String nombre;
 
     @NotBlank(message = "El código del programa es obligatorio")
-    @Size(max = 20, message = "El código no puede superar los 20 caracteres")
-    @Column(nullable = false, unique = true, length = 20)
+    @Size(min = 2, max = 15, message = "El código debe tener entre 2 y 15 caracteres")
+    @Column(nullable = false, unique = true, length = 15)
     private String codigo;
 
     @NotBlank(message = "El nivel del programa es obligatorio")
-    @Size(max = 50, message = "El nivel no puede superar los 50 caracteres")
-    @Column(nullable = false, length = 50)
+    @Size(max = 30, message = "El nivel no puede superar los 30 caracteres")
+    @Column(nullable = false, length = 30)
     private String nivel;
 
     @NotNull(message = "La duración es obligatoria")
